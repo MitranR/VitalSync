@@ -28,7 +28,7 @@ const URGENCY_LABELS: Record<string, string> = {
 };
 
 export default function VoiceSymptomScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [transcript, setTranscript] = useState('');
@@ -48,7 +48,13 @@ export default function VoiceSymptomScreen() {
     }
 
     const recognition = new SpeechRecognition();
-    recognition.lang = 'en-IN'; // Indian English
+    const langMap: Record<string, string> = {
+      en: 'en-IN',
+      hi: 'hi-IN',
+      ta: 'ta-IN',
+      te: 'te-IN'
+    };
+    recognition.lang = langMap[i18n.language] || 'en-IN';
     recognition.interimResults = true;
     recognition.continuous = false;
     recognitionRef.current = recognition;

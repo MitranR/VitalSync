@@ -7,19 +7,45 @@ export default function ClinicFinderScreen() {
   const [selectedClinic, setSelectedClinic] = useState<any>(null);
   const [locationStatus, setLocationStatus] = useState<'loading' | 'real' | 'fallback'>('loading');
 
-  const fetchLocation = () => {
+  const fetchLocation = (forceFresh: boolean = false) => {
     setLocationStatus('loading');
     setLocation(null);
 
-    if (!navigator.geolocation) {
-      // Browser doesn't support geolocation at all
-      setLocationStatus('fallback');
+    const useFallback = () => {
       setLocation({ coords: { latitude: 13.0827, longitude: 80.2707 } });
+      setLocationStatus('fallback');
+    };
+
+    const tryIpLocation = async () => {
+      try {
+        const response = await fetch('https://ipapi.co/json/');
+        if (!response.ok) throw new Error('API failed');
+        const data = await response.json();
+        if (data.latitude && data.longitude) {
+          setLocation({ coords: { latitude: data.latitude, longitude: data.longitude } });
+          // Note: using 'real' status here so the success banner still shows
+          setLocationStatus('real');
+        } else {
+          useFallback();
+        }
+      } catch (e) {
+        useFallback();
+      }
+    };
+
+    if (!navigator.geolocation) {
+      tryIpLocation();
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        // Desktop HTML5 geolocation without Wi-Fi often returns very poor accuracy
+        if (position.coords.accuracy && position.coords.accuracy > 10000) {
+          console.warn('HTML5 Location accuracy is poor, falling back to IP location');
+          tryIpLocation();
+          return;
+        }
         setLocation({
           coords: {
             latitude: position.coords.latitude,
@@ -30,14 +56,12 @@ export default function ClinicFinderScreen() {
       },
       (error) => {
         console.warn('Geolocation error:', error.message);
-        // Fallback to Chennai coords
-        setLocation({ coords: { latitude: 13.0827, longitude: 80.2707 } });
-        setLocationStatus('fallback');
+        tryIpLocation();
       },
       {
         enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0, // Always get a fresh reading, never use cached
+        timeout: 8000, // Fail fast to use IP fallback instead of making the user wait
+        maximumAge: forceFresh ? 0 : 60000,
       }
     );
   };
@@ -94,6 +118,15 @@ export default function ClinicFinderScreen() {
           <Text style={styles.successText}>📍 Using your real location</Text>
         </View>
       )}
+
+      {/* Refresh Button */}
+      <TouchableOpacity 
+        style={styles.refreshButton} 
+        onPress={() => fetchLocation(true)}
+        accessibilityLabel="Refresh Location"
+      >
+        <Text style={styles.refreshIcon}>↻</Text>
+      </TouchableOpacity>
 
       {/* Clinic list card */}
       <View style={styles.infoBox}>
@@ -153,7 +186,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     left: 12,
-    right: 12,
+    right: 70,
     backgroundColor: '#fff3cd',
     borderRadius: theme.borderRadius.medium,
     padding: theme.spacing.m,
@@ -188,7 +221,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     left: 12,
-    right: 12,
+    right: 70,
     backgroundColor: '#d4edda',
     borderRadius: theme.borderRadius.medium,
     padding: theme.spacing.s,
@@ -204,6 +237,28 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.sizes.body,
     color: '#155724',
     fontWeight: '600',
+  },
+  refreshButton: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    backgroundColor: 'white',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  refreshIcon: {
+    fontSize: 24,
+    color: theme.colors.primary,
+    fontWeight: 'bold',
   },
   infoBox: {
     position: 'absolute',

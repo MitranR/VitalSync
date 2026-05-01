@@ -14,11 +14,39 @@ app.use(express.json({ limit: '50mb' }));
 
 // --- NLP Setup ---
 const classifier = new natural.BayesClassifier();
+// English
 classifier.addDocument('fever and cough', 'clinic');
+classifier.addDocument('fever', 'clinic');
+classifier.addDocument('i have a fever', 'clinic');
 classifier.addDocument('mild headache', 'home_care');
+classifier.addDocument('headache', 'home_care');
+classifier.addDocument('cough and cold', 'home_care');
 classifier.addDocument('chest pain and shortness of breath', 'emergency');
+classifier.addDocument('chest pain', 'emergency');
+classifier.addDocument('heart attack', 'emergency');
 classifier.addDocument('bleeding heavily', 'emergency');
+classifier.addDocument('accident', 'emergency');
 classifier.addDocument('stomach ache', 'clinic');
+classifier.addDocument('stomach pain', 'clinic');
+
+// Hindi (Devanagari)
+classifier.addDocument('मुझे बुखार है', 'clinic');
+classifier.addDocument('बुखार', 'clinic');
+classifier.addDocument('सिरदर्द', 'home_care');
+classifier.addDocument('खांसी', 'home_care');
+classifier.addDocument('सीने में दर्द', 'emergency');
+classifier.addDocument('पेट दर्द', 'clinic');
+
+// Tamil
+classifier.addDocument('காய்ச்சல்', 'clinic');
+classifier.addDocument('தலைவலி', 'home_care');
+classifier.addDocument('நெஞ்சு வலி', 'emergency');
+
+// Telugu
+classifier.addDocument('జ్వరం', 'clinic');
+classifier.addDocument('తలనొప్పి', 'home_care');
+classifier.addDocument('ఛాతీ నొప్పి', 'emergency');
+
 classifier.train();
 
 // Basic health check route
@@ -38,10 +66,13 @@ app.post('/api/auth/verify', (req, res) => {
 app.post('/api/triage/voice', (req, res) => {
   // Instead of processing audio on backend, we expect the frontend to do STT
   // and send the transcribed text here for NLP triage.
-  const { text } = req.body;
+  let { text } = req.body;
   if (!text) {
     return res.status(400).json({ error: 'No transcription text provided' });
   }
+
+  // Quick phonetic fix for common Indian accent SpeechRecognition mistake
+  text = text.toLowerCase().replace(/reciver/g, 'fever');
 
   const urgency = classifier.classify(text);
   
